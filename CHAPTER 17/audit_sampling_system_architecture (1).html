@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audit Sampling System Architecture (Arens Ch. 17)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- KaTeX for crisp rendering of formulas -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        charter: {
+                            bg: '#FDFBF7',
+                            card: '#FFFFFF',
+                            navy: '#0F172A',
+                            navyLight: '#1E293B',
+                            gold: '#B45309',
+                            goldLight: '#F59E0B',
+                            goldBg: '#FEF3C7',
+                            accent: '#D97706',
+                            border: '#E2E8F0',
+                            slate: '#64748B',
+                            creamDark: '#F7F4EB'
+                        }
+                    },
+                    fontFamily: {
+                        serif: ['Georgia', 'Cambria', 'Times New Roman', 'serif'],
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FDFBF7;
+            color: #0F172A;
+            font-family: 'Inter', sans-serif;
+        }
+        .tab-btn.active {
+            border-bottom: 3px solid #B45309;
+            color: #B45309;
+            font-weight: 600;
+        }
+        .charter-shadow {
+            box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.03);
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F7F4EB;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94A3B8;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header Navigation Bar -->
+    <header class="bg-charter-navy text-white border-b-4 border-charter-gold sticky top-0 z-50 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-20">
+                <div class="flex items-center space-x-3">
+                    <div class="p-2.5 bg-charter-gold/20 rounded-lg border border-charter-gold/40">
+                        <i data-lucide="calculator" class="w-7 h-7 text-charter-goldLight"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center space-x-2">
+                            <h1 class="text-xl font-serif font-bold tracking-tight text-white">Audit Sampling Architecture</h1>
+                            <span class="text-xs bg-charter-gold/30 text-amber-200 px-2 py-0.5 rounded font-mono border border-charter-gold/40">Arens 18e Ch.17</span>
+                        </div>
+                        <p class="text-xs text-slate-300 font-sans">Tests of Details of Balances & Risk-Based Evaluation System</p>
+                    </div>
+                </div>
+
+                <!-- Navigation Tabs -->
+                <nav class="hidden md:flex space-x-1 lg:space-x-4">
+                    <button onclick="switchTab('architecture')" id="tab-architecture" class="tab-btn active text-sm px-3 py-2 font-medium text-slate-300 hover:text-white transition-colors flex items-center gap-1.5">
+                        <i data-lucide="git-fork" class="w-4 h-4"></i> Architecture Flow
+                    </button>
+                    <button onclick="switchTab('matrix')" id="tab-matrix" class="tab-btn text-sm px-3 py-2 font-medium text-slate-300 hover:text-white transition-colors flex items-center gap-1.5">
+                        <i data-lucide="grid" class="w-4 h-4"></i> Method Comparison
+                    </button>
+                    <button onclick="switchTab('workflow')" id="tab-workflow" class="tab-btn text-sm px-3 py-2 font-medium text-slate-300 hover:text-white transition-colors flex items-center gap-1.5">
+                        <i data-lucide="list-checks" class="w-4 h-4"></i> 14-Step Workflow
+                    </button>
+                    <button onclick="switchTab('simulator')" id="tab-simulator" class="tab-btn text-sm px-3 py-2 font-medium text-slate-300 hover:text-white transition-colors flex items-center gap-1.5">
+                        <i data-lucide="sliders" class="w-4 h-4"></i> ARIA Risk Simulator
+                    </button>
+                    <button onclick="switchTab('mus')" id="tab-mus" class="tab-btn text-sm px-3 py-2 font-medium text-slate-300 hover:text-white transition-colors flex items-center gap-1.5">
+                        <i data-lucide="pie-chart" class="w-4 h-4"></i> MUS Engine
+                    </button>
+                    <button onclick="switchTab('variables')" id="tab-variables" class="tab-btn text-sm px-3 py-2 font-medium text-slate-300 hover:text-white transition-colors flex items-center gap-1.5">
+                        <i data-lucide="sigma" class="w-4 h-4"></i> Difference Estimation
+                    </button>
+                </nav>
+
+                <!-- Mobile Menu Button -->
+                <div class="md:hidden">
+                    <select onchange="switchTab(this.value)" class="bg-charter-navyLight text-white text-xs p-2 rounded border border-charter-gold/40">
+                        <option value="architecture">Architecture Flow</option>
+                        <option value="matrix">Method Comparison</option>
+                        <option value="workflow">14-Step Workflow</option>
+                        <option value="simulator">ARIA Simulator</option>
+                        <option value="mus">MUS Calculator</option>
+                        <option value="variables">Difference Estimation</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Body -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- ================= TAB 1: ARCHITECTURE FLOW ================= -->
+        <section id="sec-architecture" class="tab-content space-y-6">
+            <div class="bg-white p-6 rounded-xl border border-charter-border charter-shadow">
+                <div class="border-b border-slate-200 pb-4 mb-6 flex justify-between items-start">
+                    <div>
+                        <h2 class="text-2xl font-serif font-bold text-charter-navy">Audit Sampling System Architecture</h2>
+                        <p class="text-sm text-slate-600 mt-1">Integrated multi-phase decision flow for Tests of Details of Balances according to Arens 18th Ed.</p>
+                    </div>
+                    <span class="bg-charter-goldBg text-charter-gold text-xs font-semibold px-3 py-1.5 rounded-full border border-amber-300">Phase I to Phase IV Integration</span>
+                </div>
+
+                <!-- Visual Interactive Architecture Diagram -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 relative">
+                    <!-- Phase I -->
+                    <div class="bg-charter-creamDark p-4 rounded-lg border border-amber-200 hover:shadow-md transition">
+                        <div class="flex items-center space-x-2 text-charter-gold font-bold text-xs uppercase tracking-wider mb-2">
+                            <span class="w-6 h-6 rounded-full bg-charter-gold text-white flex items-center justify-center text-xs">1</span>
+                            <span>Phase I: Planning</span>
+                        </div>
+                        <h3 class="font-serif font-bold text-charter-navy mb-3 text-base">Inherent & Acceptable Risk</h3>
+                        <div class="space-y-2 text-xs">
+                            <div class="p-2.5 bg-white rounded border border-slate-200 hover:border-charter-gold cursor-pointer" onclick="showArchModal('phase1-ir')">
+                                <div class="font-semibold text-slate-800">Inherent Risk (IR)</div>
+                                <div class="text-slate-500">Susceptibility to material misstatement</div>
+                            </div>
+                            <div class="p-2.5 bg-white rounded border border-slate-200 hover:border-charter-gold cursor-pointer" onclick="showArchModal('phase1-tm')">
+                                <div class="font-semibold text-slate-800">Tolerable Misstatement (TM)</div>
+                                <div class="text-slate-500">Allocation of Performance Materiality</div>
+                            </div>
+                            <div class="p-2.5 bg-white rounded border border-slate-200 hover:border-charter-gold cursor-pointer" onclick="showArchModal('phase1-aar')">
+                                <div class="font-semibold text-slate-800">Acceptable Audit Risk (AAR)</div>
+                                <div class="text-slate-500">Overall willingness to issue unmod. opinion</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Phase II -->
+                    <div class="bg-charter-creamDark p-4 rounded-lg border border-amber-200 hover:shadow-md transition">
+                        <div class="flex items-center space-x-2 text-charter-gold font-bold text-xs uppercase tracking-wider mb-2">
+                            <span class="w-6 h-6 rounded-full bg-charter-gold text-white flex items-center justify-center text-xs">2</span>
+                            <span>Phase II: Controls & STOT</span>
+                        </div>
+                        <h3 class="font-serif font-bold text-charter-navy mb-3 text-base">TOC & STOT Impact</h3>
+                        <div class="space-y-2 text-xs">
+                            <div class="p-2.5 bg-white rounded border border-slate-200 hover:border-charter-gold cursor-pointer" onclick="showArchModal('phase2-cr')">
+                                <div class="font-semibold text-slate-800">Control Risk (CR)</div>
+                                <div class="text-slate-500">Assessed via Tests of Controls (TOC)</div>
+                            </div>
+                            <div class="p-2.5 bg-white rounded border border-slate-200 hover:border-charter-gold cursor-pointer" onclick="showArchModal('phase2-stot')">
+                                <div class="font-semibold text-slate-800">Substantive Transactions (STOT)</div>
+                                <div class="text-slate-500">Direct verification of transaction accuracy</div>
+                            </div>
+                            <div class="p-2 bg-amber-50 rounded border border-amber-200 text-amber-900 font-medium">
+                                <i data-lucide="arrow-right-circle" class="w-3.5 h-3.5 inline mr-1"></i> Impacts ARIA Determination
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Phase III -->
+                    <div class="bg-charter-creamDark p-4 rounded-lg border border-amber-200 hover:shadow-md transition">
+                        <div class="flex items-center space-x-2 text-charter-gold font-bold text-xs uppercase tracking-wider mb-2">
+                            <span class="w-6 h-6 rounded-full bg-charter-gold text-white flex items-center justify-center text-xs">3</span>
+                            <span>Phase III: Tests of Details</span>
+                        </div>
+                        <h3 class="font-serif font-bold text-charter-navy mb-3 text-base">Sampling Execution</h3>
+                        <div class="space-y-2 text-xs">
+                            <div class="p-2.5 bg-white rounded border border-slate-200 hover:border-charter-gold cursor-pointer" onclick="showArchModal('phase3-aria')">
+                                <div class="font-semibold text-slate-800">ARIA & SAP</div>
+                                <div class="text-slate-500">Risk of Incorrect Acceptance derived</div>
+                            </div>
+                            <div class="p-2.5 bg-white rounded border border-slate-200 hover:border-charter-gold cursor-pointer" onclick="showArchModal('phase3-method')">
+                                <div class="font-semibold text-slate-800">Method Selection</div>
+                                <div class="text-slate-500">Nonstatistical | MUS | Variables</div>
+                            </div>
+                            <div class="p-2.5 bg-white rounded border border-slate-200 hover:border-charter-gold cursor-pointer" onclick="showArchModal('phase3-sample')">
+                                <div class="font-semibold text-slate-800">Sample Selection</div>
+                                <div class="text-slate-500">Interval computation & testing</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Phase IV -->
+                    <div class="bg-charter-creamDark p-4 rounded-lg border border-amber-200 hover:shadow-md transition">
+                        <div class="flex items-center space-x-2 text-charter-gold font-bold text-xs uppercase tracking-wider mb-2">
+                            <span class="w-6 h-6 rounded-full bg-charter-gold text-white flex items-center justify-center text-xs">4</span>
+                            <span>Phase IV: Evaluation</span>
+                        </div>
+                        <h3 class="font-serif font-bold text-charter-navy mb-3 text-base">Bound & Final Decision</h3>
+                        <div class="space-y-2 text-xs">
+                            <div class="p-2.5 bg-white rounded border border-slate-200 hover:border-charter-gold cursor-pointer" onclick="showArchModal('phase4-point')">
+                                <div class="font-semibold text-slate-800">Point Estimate / Tainting</div>
+                                <div class="text-slate-500">Project misstatement to population</div>
+                            </div>
+                            <div class="p-2.5 bg-white rounded border border-slate-200 hover:border-charter-gold cursor-pointer" onclick="showArchModal('phase4-bound')">
+                                <div class="font-semibold text-slate-800">Upper Misstatement Bound</div>
+                                <div class="text-slate-500">Compare UMB vs. Tolerable Misstatement</div>
+                            </div>
+                            <div class="p-2.5 bg-amber-100 text-amber-900 rounded border border-amber-300 font-medium cursor-pointer" onclick="showArchModal('phase4-action')">
+                                <div class="font-semibold">Auditor Action</div>
+                                <div class="text-amber-800">Accept balance or expand testing / adjust</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Context Dynamic Explanation Card -->
+                <div id="arch-detail-card" class="mt-6 p-5 bg-slate-50 rounded-lg border border-slate-200 text-slate-700">
+                    <div class="flex items-center space-x-2 text-charter-navy font-bold font-serif mb-2 text-lg">
+                        <i data-lucide="info" class="w-5 h-5 text-charter-gold"></i>
+                        <span id="arch-detail-title">System Architecture Overview</span>
+                    </div>
+                    <p id="arch-detail-body" class="text-sm leading-relaxed">
+                        Audit sampling for tests of details of balances measures the risk of monetary misstatements in account balances (e.g., Accounts Receivable or Inventory). The audit risk model dictates that acceptable risk of incorrect acceptance (ARIA) is dynamically solved based on Acceptable Audit Risk (AAR), Inherent Risk (IR), Control Risk (CR), and Substantive Analytical Procedures (SAP). Click any component above to inspect its audit mandate.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 2: METHOD COMPARISON MATRIX ================= -->
+        <section id="sec-matrix" class="tab-content space-y-6 hidden">
+            <div class="bg-white p-6 rounded-xl border border-charter-border charter-shadow">
+                <div class="border-b border-slate-200 pb-4 mb-6">
+                    <h2 class="text-2xl font-serif font-bold text-charter-navy">Sampling Method Comparison Matrix</h2>
+                    <p class="text-sm text-slate-600 mt-1">Rigorous trade-off analysis across Nonstatistical, Monetary Unit (MUS), and Variables (Difference Estimation) Sampling.</p>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-charter-navy text-white text-sm font-serif">
+                                <th class="p-3 border border-slate-700">Evaluation Dimension</th>
+                                <th class="p-3 border border-slate-700 w-1/4">Nonstatistical Sampling</th>
+                                <th class="p-3 border border-slate-700 w-1/4">Monetary Unit Sampling (MUS / PPS)</th>
+                                <th class="p-3 border border-slate-700 w-1/4">Variables Sampling (Difference Estimation)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200">
+                            <tr class="hover:bg-amber-50/50">
+                                <td class="p-3 font-semibold text-slate-800 bg-slate-50">Theoretical Basis</td>
+                                <td class="p-3 text-slate-600">Professional judgment; subjective risk quantification.</td>
+                                <td class="p-3 text-slate-600">Attribute sampling theory applied to individual dollar units.</td>
+                                <td class="p-3 text-slate-600">Normal distribution theory and Central Limit Theorem.</td>
+                            </tr>
+                            <tr class="hover:bg-amber-50/50">
+                                <td class="p-3 font-semibold text-slate-800 bg-slate-50">Sampling Unit</td>
+                                <td class="p-3 text-slate-600">Physical item (e.g., customer account, invoice line).</td>
+                                <td class="p-3 text-slate-600">Individual dollar within the population balance.</td>
+                                <td class="p-3 text-slate-600">Physical item (customer account, inventory item).</td>
+                            </tr>
+                            <tr class="hover:bg-amber-50/50">
+                                <td class="p-3 font-semibold text-slate-800 bg-slate-50">Sample Size Drivers</td>
+                                <td class="p-3 text-slate-600">Subjective matrix of population value, TM, and risk assurance.</td>
+                                <td class="p-3 text-slate-600">Population Value, Tolerable Misstatement (TM), Confidence Factor (ARIA).</td>
+                                <td class="p-3 text-slate-600">Standard Deviation ($S_x$), Population ($N$), TM, ARIA, ARIR.</td>
+                            </tr>
+                            <tr class="hover:bg-amber-50/50">
+                                <td class="p-3 font-semibold text-slate-800 bg-slate-50">Selection Technique</td>
+                                <td class="p-3 text-slate-600">Haphazard or systematic block selection.</td>
+                                <td class="p-3 text-slate-600">Systematic dollar interval selection with random start.</td>
+                                <td class="p-3 text-slate-600">Random number generator applied to physical items.</td>
+                            </tr>
+                            <tr class="hover:bg-amber-50/50">
+                                <td class="p-3 font-semibold text-slate-800 bg-slate-50">Handling Zero & Negative Balances</td>
+                                <td class="p-3 text-slate-600">Requires separate audit testing strategy.</td>
+                                <td class="p-3 text-slate-600">Requires special treatment; negative items audited separately.</td>
+                                <td class="p-3 text-slate-600">Seamlessly included in standard deviation and frame calculation.</td>
+                            </tr>
+                            <tr class="hover:bg-amber-50/50">
+                                <td class="p-3 font-semibold text-slate-800 bg-slate-50">Primary Advantage</td>
+                                <td class="p-3 text-slate-600">Operational simplicity; lower initial setup overhead.</td>
+                                <td class="p-3 text-slate-600">Automatically stratifies sample; highly efficient for few misstatements.</td>
+                                <td class="p-3 text-slate-600">Provides statistical precision bounds when frequent misstatements exist.</td>
+                            </tr>
+                            <tr class="hover:bg-amber-50/50">
+                                <td class="p-3 font-semibold text-slate-800 bg-slate-50">Primary Limitation</td>
+                                <td class="p-3 text-slate-600">Cannot mathematically quantify sampling risk (ARIA).</td>
+                                <td class="p-3 text-slate-600">Overly conservative bounds if numerous misstatements are found.</td>
+                                <td class="p-3 text-slate-600">Requires minimum sample size (~30+) and estimate of standard deviation.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 3: 14-STEP WORKFLOW NAVIGATOR ================= -->
+        <section id="sec-workflow" class="tab-content space-y-6 hidden">
+            <div class="bg-white p-6 rounded-xl border border-charter-border charter-shadow">
+                <div class="border-b border-slate-200 pb-4 mb-6">
+                    <h2 class="text-2xl font-serif font-bold text-charter-navy">14-Step Audit Sampling Workflow Navigator</h2>
+                    <p class="text-sm text-slate-600 mt-1">Standardized step-by-step execution path for Tests of Details of Balances (Arens 18e).</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Step Selection List -->
+                    <div class="lg:col-span-5 space-y-2 max-h-[600px] overflow-y-auto pr-2">
+                        <div class="text-xs font-bold uppercase tracking-wider text-charter-gold mb-1">Phase I: Plan the Sample</div>
+                        <button onclick="selectStep(1)" id="step-btn-1" class="step-btn w-full text-left p-2.5 rounded border border-slate-200 hover:bg-amber-50 flex items-center justify-between text-xs font-medium">
+                            <span>1. State the objectives of the audit test</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                        </button>
+                        <button onclick="selectStep(2)" id="step-btn-2" class="step-btn w-full text-left p-2.5 rounded border border-slate-200 hover:bg-amber-50 flex items-center justify-between text-xs font-medium">
+                            <span>2. Decide whether audit sampling applies</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                        </button>
+                        <button onclick="selectStep(3)" id="step-btn-3" class="step-btn w-full text-left p-2.5 rounded border border-slate-200 hover:bg-amber-50 flex items-center justify-between text-xs font-medium">
+                            <span>3. Define misstatement conditions</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                        </button>
+                        <button onclick="selectStep(4)" id="step-btn-4" class="step-btn w-full text-left p-2.5 rounded border border-slate-200 hover:bg-amber-50 flex items-center justify-between text-xs font-medium">
+                            <span>4. Define the population</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                        </button>
+                        <button onclick="selectStep(5)" id="step-btn-5" class="step-btn w-full text-left p-2.5 rounded border border-slate-200 hover:bg-amber-50 flex items-center justify-between text-xs font-medium">
+                            <span>5. Define the sampling unit</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                        </button>
+                        <button onclick="selectStep(6)" id="step-btn-6" class="step-btn w-full text-left p-2.5 rounded border border-slate-200 hover:bg-amber-50 flex items-center justify-between text-xs font-medium">
+                            <span>6. Specify tolerable misstatement (TM)</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                        </button>
+                        <button onclick="selectStep(7)" id="step-btn-7" class="step-btn w-full text-left p-2.5 rounded border border-slate-200 hover:bg-amber-50 flex items-center justify-between text-xs font-medium">
+                            <span>7. Specify acceptable risk of incorrect acceptance (ARIA)</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                        </button>
+                        <button onclick="selectStep(8)" id="step-btn-8" class="step-btn w-full text-left p-2.5 rounded border border-slate-200 hover:bg-amber-50 flex items-center justify-between text-xs font-medium">
+                            <span>8. Estimate misstatements in the population</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                        </button>
+                        <button onclick="selectStep(9)" id="step-btn-9" class="step-btn w-full text-left p-2.5 rounded border border-slate-200 hover:bg-amber-50 flex items-center justify-between text-xs font-medium">
+                            <span>9. Determine initial sample size</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                        </button>
+
+                        <div class="text-xs font-bold uppercase tracking-wider text-charter-gold mb-1 pt-2">Phase II: Select Sample & Perform Audit Procedures</div>
+                        <button onclick="selectStep(10)" id="step-btn-10" class="step-btn w-full text-left p-2.5 rounded border border-slate-200 hover:bg-amber-50 flex items-center justify-between text-xs font-medium">
+                            <span>10. Select the sample</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                        </button>
+                        <button onclick="selectStep(11)" id="step-btn-11" class="step-btn w-full text-left p-2.5 rounded border border-slate-200 hover:bg-amber-50 flex items-center justify-between text-xs font-medium">
+                            <span>11. Perform the audit procedures</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                        </button>
+
+                        <div class="text-xs font-bold uppercase tracking-wider text-charter-gold mb-1 pt-2">Phase III: Evaluate Results</div>
+                        <button onclick="selectStep(12)" id="step-btn-12" class="step-btn w-full text-left p-2.5 rounded border border-slate-200 hover:bg-amber-50 flex items-center justify-between text-xs font-medium">
+                            <span>12. Generalize from the sample to the population</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                        </button>
+                        <button onclick="selectStep(13)" id="step-btn-13" class="step-btn w-full text-left p-2.5 rounded border border-slate-200 hover:bg-amber-50 flex items-center justify-between text-xs font-medium">
+                            <span>13. Analyze misstatements (Qualitative analysis)</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                        </button>
+                        <button onclick="selectStep(14)" id="step-btn-14" class="step-btn w-full text-left p-2.5 rounded border border-slate-200 hover:bg-amber-50 flex items-center justify-between text-xs font-medium">
+                            <span>14. Decide the acceptability of the population</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                        </button>
+                    </div>
+
+                    <!-- Step Detail Display Window -->
+                    <div class="lg:col-span-7 bg-charter-creamDark p-6 rounded-lg border border-amber-200 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <span id="step-badge" class="bg-charter-navy text-white text-xs font-bold px-3 py-1 rounded-full">Step 1 of 14</span>
+                                <span id="step-phase" class="text-xs text-charter-gold font-semibold uppercase tracking-wider">Phase I: Planning</span>
+                            </div>
+                            <h3 id="step-title" class="text-xl font-serif font-bold text-charter-navy mb-3">State the objectives of the audit test</h3>
+                            <div class="prose prose-sm text-slate-700 space-y-4">
+                                <div>
+                                    <h4 class="font-bold text-slate-900 text-xs uppercase tracking-wider mb-1">Audit Mandate & Purpose:</h4>
+                                    <p id="step-desc" class="text-xs leading-relaxed text-slate-600">The objective of testing details of balances is to determine whether the account balance being audited (e.g., Accounts Receivable, Inventory) is fairly stated in all material respects.</p>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-slate-900 text-xs uppercase tracking-wider mb-1">Workpaper Documentation Requirement:</h4>
+                                    <div id="step-wp" class="p-3 bg-white rounded border border-slate-200 text-xs font-mono text-slate-800">
+                                        WP Ref: A-100. Objective: Confirm ending Accounts Receivable balance as of Dec 31 for existence, accuracy, and cut-off.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center mt-6 pt-4 border-t border-amber-200/60">
+                            <button onclick="prevStep()" class="text-xs font-medium text-slate-600 hover:text-charter-navy flex items-center gap-1">
+                                <i data-lucide="arrow-left" class="w-4 h-4"></i> Previous Step
+                            </button>
+                            <button onclick="nextStep()" class="bg-charter-gold text-white text-xs font-medium px-4 py-2 rounded hover:bg-amber-700 transition flex items-center gap-1">
+                                Next Step <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 4: ARIA RISK SIMULATOR ================= -->
+        <section id="sec-simulator" class="tab-content space-y-6 hidden">
+            <div class="bg-white p-6 rounded-xl border border-charter-border charter-shadow">
+                <div class="border-b border-slate-200 pb-4 mb-6">
+                    <h2 class="text-2xl font-serif font-bold text-charter-navy">ARIA Risk Model & Sensitivity Simulator</h2>
+                    <p class="text-sm text-slate-600 mt-1">Interactively quantify Acceptable Risk of Incorrect Acceptance (ARIA) based on the audit risk model formula.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-8">
+                    <!-- Dynamic Controls -->
+                    <div class="md:col-span-5 space-y-5 bg-charter-creamDark p-5 rounded-lg border border-amber-200">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1">Acceptable Audit Risk (AAR)</label>
+                            <input type="range" id="sim-aar" min="1" max="10" value="5" step="1" oninput="updateRiskSim()" class="w-full accent-charter-gold">
+                            <div class="flex justify-between text-xs text-slate-600 font-mono mt-1">
+                                <span>1% (Strict)</span>
+                                <span id="val-aar" class="font-bold text-charter-gold">5%</span>
+                                <span>10% (Moderate)</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1">Inherent Risk (IR)</label>
+                            <select id="sim-ir" onchange="updateRiskSim()" class="w-full text-xs p-2.5 rounded border border-slate-300 bg-white font-medium text-slate-800">
+                                <option value="1.0">100% - High Inherent Risk</option>
+                                <option value="0.75" selected>75% - Medium Inherent Risk</option>
+                                <option value="0.50">50% - Low Inherent Risk</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1">Control Risk (CR)</label>
+                            <select id="sim-cr" onchange="updateRiskSim()" class="w-full text-xs p-2.5 rounded border border-slate-300 bg-white font-medium text-slate-800">
+                                <option value="1.0">100% - Ineffective Controls / High CR</option>
+                                <option value="0.50" selected>50% - Medium Control Risk</option>
+                                <option value="0.20">20% - Highly Effective Controls / Low CR</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1">Substantive Analytical Procedures (SAP)</label>
+                            <select id="sim-sap" onchange="updateRiskSim()" class="w-full text-xs p-2.5 rounded border border-slate-300 bg-white font-medium text-slate-800">
+                                <option value="1.0">100% - No SAP performed / High Risk</option>
+                                <option value="0.60" selected>60% - Moderate SAP Effectiveness</option>
+                                <option value="0.40">40% - Highly Effective SAP</option>
+                            </select>
+                        </div>
+
+                        <div class="pt-2 border-t border-amber-200">
+                            <label class="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1">Tolerable Misstatement / Population Ratio</label>
+                            <input type="range" id="sim-tm-ratio" min="2" max="10" value="5" step="0.5" oninput="updateRiskSim()" class="w-full accent-charter-gold">
+                            <div class="flex justify-between text-xs text-slate-600 font-mono mt-1">
+                                <span>2% TM</span>
+                                <span id="val-tm-ratio" class="font-bold text-charter-gold">5.0%</span>
+                                <span>10% TM</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Output & Formula Display -->
+                    <div class="md:col-span-7 flex flex-col justify-between space-y-6">
+                        <!-- Formula Rendered with KaTeX -->
+                        <div class="p-4 bg-charter-navy text-white rounded-lg border border-charter-gold/40">
+                            <div class="text-xs text-charter-gold font-mono uppercase mb-2">Audit Risk Model Formula</div>
+                            <div id="katex-formula" class="text-center py-2 text-lg"></div>
+                        </div>
+
+                        <!-- Computed ARIA Metrics -->
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="p-4 bg-amber-50 rounded-lg border border-amber-200 text-center">
+                                <div class="text-xs font-bold uppercase text-slate-600">Calculated ARIA</div>
+                                <div id="calc-aria" class="text-3xl font-serif font-bold text-charter-gold mt-1">22.2%</div>
+                                <div class="text-xs text-slate-500 mt-1">Risk of Incorrect Acceptance</div>
+                            </div>
+                            <div class="p-4 bg-slate-50 rounded-lg border border-slate-200 text-center">
+                                <div class="text-xs font-bold uppercase text-slate-600">Implied Sample Size Factor</div>
+                                <div id="calc-sample-factor" class="text-3xl font-serif font-bold text-charter-navy mt-1 font-mono">1.50</div>
+                                <div class="text-xs text-slate-500 mt-1">Relative Sample Size Scale</div>
+                            </div>
+                        </div>
+
+                        <!-- Tradeoff & Sensitivity Explanation -->
+                        <div class="p-4 bg-white rounded-lg border border-slate-200 text-xs text-slate-600 leading-relaxed">
+                            <h4 class="font-bold text-charter-navy text-sm mb-1 flex items-center gap-1">
+                                <i data-lucide="scale" class="w-4 h-4 text-charter-gold"></i>
+                                ARIA vs. ARIR Inverse Relationship
+                            </h4>
+                            <p id="aria-explanation">
+                                A higher ARIA (e.g. when Controls & Substantive Analytical Procedures are strong) allows the auditor to accept a higher risk of incorrect acceptance, resulting in a <strong>smaller sample size</strong>. Conversely, if CR or IR is high, ARIA decreases sharply, requiring a <strong>larger sample size</strong> to maintain acceptable total audit risk.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 5: MUS CALCULATOR ENGINE ================= -->
+        <section id="sec-mus" class="tab-content space-y-6 hidden">
+            <div class="bg-white p-6 rounded-xl border border-charter-border charter-shadow">
+                <div class="border-b border-slate-200 pb-4 mb-6 flex justify-between items-center">
+                    <div>
+                        <h2 class="text-2xl font-serif font-bold text-charter-navy">Monetary Unit Sampling (MUS) Engine</h2>
+                        <p class="text-sm text-slate-600 mt-1">Interactive Upper Misstatement Bound (UMB) and Basic Precision Calculator (Arens Ch. 17 Table 17-4/17-5).</p>
+                    </div>
+                    <button onclick="resetMusDefaults()" class="text-xs bg-slate-100 text-slate-700 px-3 py-1.5 rounded border border-slate-300 hover:bg-slate-200 font-medium flex items-center gap-1">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset Example Data
+                    </button>
+                </div>
+
+                <!-- Step A: Parameters Input -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 bg-charter-creamDark rounded-lg border border-amber-200 mb-6">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1">Recorded Population Value ($)</label>
+                        <input type="number" id="mus-pop" value="1200000" oninput="calculateMUS()" class="w-full text-xs p-2 rounded border border-slate-300 font-mono text-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1">Tolerable Misstatement (TM) ($)</label>
+                        <input type="number" id="mus-tm" value="50000" oninput="calculateMUS()" class="w-full text-xs p-2 rounded border border-slate-300 font-mono text-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1">ARIA Risk Level (%)</label>
+                        <select id="mus-aria" onchange="calculateMUS()" class="w-full text-xs p-2 rounded border border-slate-300 bg-white font-medium text-slate-800">
+                            <option value="5" selected>5% ARIA (Confidence Factor = 3.00)</option>
+                            <option value="10">10% ARIA (Confidence Factor = 2.31)</option>
+                            <option value="15">15% ARIA (Confidence Factor = 1.90)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1">Sample Size (n)</label>
+                        <input type="number" id="mus-n" value="100" oninput="calculateMUS()" class="w-full text-xs p-2 rounded border border-slate-300 font-mono text-slate-800">
+                    </div>
+                </div>
+
+                <!-- Dynamic Computed Key Indicators -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                    <div class="p-3 bg-slate-50 border border-slate-200 rounded text-center">
+                        <div class="text-xs text-slate-500 font-medium">Sampling Interval (SI)</div>
+                        <div id="mus-si-val" class="text-xl font-serif font-bold text-charter-navy font-mono mt-1">$12,000</div>
+                    </div>
+                    <div class="p-3 bg-slate-50 border border-slate-200 rounded text-center">
+                        <div class="text-xs text-slate-500 font-medium">Basic Precision (BP)</div>
+                        <div id="mus-bp-val" class="text-xl font-serif font-bold text-charter-gold font-mono mt-1">$36,000</div>
+                    </div>
+                    <div class="p-3 bg-slate-50 border border-slate-200 rounded text-center">
+                        <div class="text-xs text-slate-500 font-medium">Total Projected Misstatement</div>
+                        <div id="mus-pm-val" class="text-xl font-serif font-bold text-slate-800 font-mono mt-1">$15,600</div>
+                    </div>
+                </div>
+
+                <!-- Step B: Interactive Sample Misstatement Table -->
+                <div class="mb-6">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="font-serif font-bold text-charter-navy text-base">Sample Misstatements Log</h3>
+                        <button onclick="addMusRow()" class="text-xs bg-charter-navy text-white px-3 py-1.5 rounded hover:bg-charter-navyLight transition flex items-center gap-1 font-medium">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Sample Misstatement
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-charter-navy text-white">
+                                    <th class="p-2 border border-slate-700">Recorded Amount ($)</th>
+                                    <th class="p-2 border border-slate-700">Audited Amount ($)</th>
+                                    <th class="p-2 border border-slate-700">Monetary Misstatement ($)</th>
+                                    <th class="p-2 border border-slate-700">Tainting (%)</th>
+                                    <th class="p-2 border border-slate-700">Projected Misstatement ($)</th>
+                                    <th class="p-2 border border-slate-700 text-center">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mus-table-body" class="divide-y divide-slate-200">
+                                <!-- Dynamic Rows Generated via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Step C: Upper Misstatement Bound Calculation Summary & Visual Gauge -->
+                <div class="bg-charter-creamDark p-5 rounded-lg border border-amber-200 space-y-4">
+                    <h3 class="font-serif font-bold text-charter-navy text-lg border-b border-amber-200 pb-2">Upper Misstatement Bound (UMB) Evaluation</h3>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                        <div class="space-y-2 text-xs font-mono">
+                            <div class="flex justify-between p-2 bg-white rounded border border-slate-200">
+                                <span class="text-slate-600">Basic Precision (BP):</span>
+                                <span id="summary-bp" class="font-bold text-slate-800">$36,000</span>
+                            </div>
+                            <div class="flex justify-between p-2 bg-white rounded border border-slate-200">
+                                <span class="text-slate-600">Total Projected Misstatement:</span>
+                                <span id="summary-pm" class="font-bold text-slate-800">$15,600</span>
+                            </div>
+                            <div class="flex justify-between p-2 bg-white rounded border border-slate-200">
+                                <span class="text-slate-600">Incremental Allowance for Sampling Risk:</span>
+                                <span id="summary-inc" class="font-bold text-slate-800">$4,200</span>
+                            </div>
+                            <div class="flex justify-between p-2 bg-amber-100 rounded border border-amber-300 text-charter-navy text-sm font-bold">
+                                <span>Upper Misstatement Bound (UMB):</span>
+                                <span id="summary-umb">$55,800</span>
+                            </div>
+                        </div>
+
+                        <!-- Dynamic Visual Decision Gauge -->
+                        <div class="space-y-3">
+                            <div class="flex justify-between text-xs font-bold">
+                                <span class="text-slate-700">Upper Misstatement Bound vs. Tolerable Misstatement</span>
+                                <span id="gauge-status-text" class="text-red-700 uppercase">REJECTED (UMB > TM)</span>
+                            </div>
+                            
+                            <!-- Visual Progress Bar -->
+                            <div class="w-full h-5 bg-slate-200 rounded-full overflow-hidden relative">
+                                <div id="gauge-bar" class="h-full bg-red-600 transition-all duration-500" style="width: 111.6%;"></div>
+                                <div class="absolute top-0 bottom-0 w-0.5 bg-black" style="left: 100%;" title="Tolerable Misstatement Threshold"></div>
+                            </div>
+
+                            <div class="flex justify-between text-xs text-slate-500 font-mono">
+                                <span>$0</span>
+                                <span>TM Threshold: <strong id="gauge-tm-val" class="text-slate-800">$50,000</strong></span>
+                            </div>
+
+                            <!-- Decision Action Banner -->
+                            <div id="mus-decision-banner" class="p-3 rounded border text-xs font-medium leading-relaxed">
+                                <!-- Banner updated via JavaScript -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 6: VARIABLES SAMPLING (HART LUMBER CASE) ================= -->
+        <section id="sec-variables" class="tab-content space-y-6 hidden">
+            <div class="bg-white p-6 rounded-xl border border-charter-border charter-shadow">
+                <div class="border-b border-slate-200 pb-4 mb-6">
+                    <h2 class="text-2xl font-serif font-bold text-charter-navy">Variables Sampling Simulator (Difference Estimation)</h2>
+                    <p class="text-sm text-slate-600 mt-1">Based strictly on the classic <strong>Hart Lumber Co. case study</strong> (Arens 18e Chapter 17).</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-8">
+                    <!-- Case Study Background & Inputs -->
+                    <div class="md:col-span-5 bg-charter-creamDark p-5 rounded-lg border border-amber-200 space-y-4">
+                        <h3 class="font-serif font-bold text-charter-navy text-base">Hart Lumber Co. Parameters</h3>
+                        
+                        <div class="space-y-3 text-xs">
+                            <div>
+                                <label class="block font-semibold text-slate-700">Population Size (N)</label>
+                                <input type="number" id="hart-N" value="4000" oninput="calculateHartLumber()" class="w-full p-2 rounded border border-slate-300 font-mono">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-700">Recorded Population Value ($)</label>
+                                <input type="number" id="hart-pv" value="600000" oninput="calculateHartLumber()" class="w-full p-2 rounded border border-slate-300 font-mono">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-700">Sample Size Audited (n)</label>
+                                <input type="number" id="hart-n" value="100" oninput="calculateHartLumber()" class="w-full p-2 rounded border border-slate-300 font-mono">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-700">Net Sample Misstatement ($)</label>
+                                <input type="number" id="hart-sample-diff" value="900" oninput="calculateHartLumber()" class="w-full p-2 rounded border border-slate-300 font-mono">
+                                <span class="text-slate-500 text-[10px]">Audited less Recorded sum across sample</span>
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-700">Sample Standard Deviation ($S_d$)</label>
+                                <input type="number" id="hart-sd" value="22" oninput="calculateHartLumber()" class="w-full p-2 rounded border border-slate-300 font-mono">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-700">Tolerable Misstatement (TM) ($)</label>
+                                <input type="number" id="hart-tm" value="21000" oninput="calculateHartLumber()" class="w-full p-2 rounded border border-slate-300 font-mono">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Computed Outputs -->
+                    <div class="md:col-span-7 flex flex-col justify-between space-y-4">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="p-4 bg-slate-50 rounded-lg border border-slate-200">
+                                <div class="text-xs text-slate-500 font-medium">Average Misstatement per Item ($\bar{d}$)</div>
+                                <div id="hart-d-bar" class="text-2xl font-serif font-bold text-charter-navy font-mono mt-1">$9.00</div>
+                            </div>
+                            <div class="p-4 bg-slate-50 rounded-lg border border-slate-200">
+                                <div class="text-xs text-slate-500 font-medium">Point Estimate of Misstatement ($\hat{D}$)</div>
+                                <div id="hart-point-est" class="text-2xl font-serif font-bold text-charter-gold font-mono mt-1">$36,000</div>
+                            </div>
+                        </div>
+
+                        <div class="p-4 bg-amber-50 rounded-lg border border-amber-200 space-y-2">
+                            <div class="flex justify-between items-center text-xs">
+                                <span class="font-bold text-slate-700">Precision Interval (Calculated at 95% Confidence / Z=1.96):</span>
+                                <span id="hart-precision" class="font-mono font-bold text-slate-900">± $17,248</span>
+                            </div>
+                            <div class="flex justify-between items-center text-xs">
+                                <span class="font-bold text-slate-700">Confidence Interval Bounds:</span>
+                                <span id="hart-ci-bounds" class="font-mono font-bold text-charter-gold">$18,752 to $53,248</span>
+                            </div>
+                        </div>
+
+                        <!-- Action Recommendation Card -->
+                        <div id="hart-action-card" class="p-4 bg-white rounded-lg border border-slate-200 text-xs leading-relaxed space-y-2">
+                            <h4 class="font-bold text-charter-navy text-sm flex items-center gap-1">
+                                <i data-lucide="shield-alert" class="w-4 h-4 text-charter-gold"></i>
+                                Audit Decision & Required Auditor Action
+                            </h4>
+                            <p id="hart-action-text" class="text-slate-600">
+                                Calculating decision criteria...
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-charter-navy text-slate-400 py-6 border-t border-charter-gold text-xs">
+        <div class="max-w-7xl mx-auto px-4 text-center space-y-1">
+            <p class="font-serif text-slate-200">Audit Sampling System Architecture & Interactive Simulation Suite</p>
+            <p>Strictly compliant with <em>Auditing and Assurance Services: An Integrated Approach (Arens, Elder, Beasley, Hogan 18th Edition - Chapter 17)</em>.</p>
+        </div>
+    </footer>
+
+    <!-- Interactive JavaScript Application Logic -->
+    <script>
+        // Initialize Lucide Icons
+        document.addEventListener("DOMContentLoaded", () => {
+            lucide.createIcons();
+            initKaTeX();
+            updateRiskSim();
+            initMusDefaults();
+            calculateHartLumber();
+            selectStep(1);
+        });
+
+        // ================= TAB NAVIGATION =================
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            
+            const targetSec = document.getElementById(`sec-${tabId}`);
+            if (targetSec) targetSec.classList.remove('hidden');
+
+            const targetBtn = document.getElementById(`tab-${tabId}`);
+            if (targetBtn) targetBtn.classList.add('active');
+        }
+
+        // ================= TAB 1: ARCHITECTURE DETAILS MODAL =================
+        const archData = {
+            'phase1-ir': {
+                title: 'Phase I: Inherent Risk (IR)',
+                body: 'Inherent risk measures the auditor\'s assessment of the susceptibility of an assertion to a material misstatement before considering internal controls. High IR in Accounts Receivable or Inventory forces a lower ARIA, necessitating larger sample sizes.'
+            },
+            'phase1-tm': {
+                title: 'Phase I: Tolerable Misstatement (TM)',
+                body: 'Tolerable misstatement is the maximum misstatement the auditor is willing to accept in a balance. Derived directly from performance materiality. TM has an inverse relationship with sample size: smaller TM requires larger sample sizes.'
+            },
+            'phase1-aar': {
+                title: 'Phase I: Acceptable Audit Risk (AAR)',
+                body: 'AAR represents the risk that the auditor express an inappropriate audit opinion when the financial statements are materially misstated. Set during planning based on client engagement risk and external user reliance.'
+            },
+            'phase2-cr': {
+                title: 'Phase II: Control Risk (CR)',
+                body: 'CR is assessed through Tests of Controls (TOC). Effective controls lower assessed CR, which increases the allowable ARIA for tests of details of balances, reducing required sample sizes.'
+            },
+            'phase2-stot': {
+                title: 'Phase II: Substantive Tests of Transactions (STOT)',
+                body: 'STOT evaluates transaction accuracy. Outstanding STOT results with zero/minimal exceptions reduce the risk of balance misstatements, enabling higher ARIA in Phase III.'
+            },
+            'phase3-aria': {
+                title: 'Phase III: ARIA & Substantive Analytical Procedures',
+                body: 'ARIA (Acceptable Risk of Incorrect Acceptance) is calculated using the Audit Risk Model: ARIA = AAR / (IR x CR x SAP). Highly effective SAP increases the denominator confidence, raising allowable ARIA.'
+            },
+            'phase3-method': {
+                title: 'Phase III: Sampling Method Selection',
+                body: 'The auditor selects between Nonstatistical, Monetary Unit Sampling (MUS), or Variables Sampling based on population characteristics, expected misstatement frequency, and standard deviation.'
+            },
+            'phase3-sample': {
+                title: 'Phase III: Sample Selection & Execution',
+                body: 'Selection is performed using systematic dollar-unit intervals (MUS) or random physical item sampling. Audit procedures (confirmation, physical count inspection) are then performed on selected items.'
+            },
+            'phase4-point': {
+                title: 'Phase IV: Point Estimate & Tainting Calculation',
+                body: 'Point estimate projects sample misstatements to the population. In MUS, misstatements are evaluated using Tainting Percentages: (Recorded - Audited) / Recorded.'
+            },
+            'phase4-bound': {
+                title: 'Phase IV: Upper Misstatement Bound (UMB)',
+                body: 'UMB equals Basic Precision + Total Projected Misstatement + Incremental Allowance for Sampling Risk. It represents the maximum potential population misstatement at the specified ARIA confidence level.'
+            },
+            'phase4-action': {
+                title: 'Phase IV: Auditor Action on Rejection',
+                body: 'If UMB > TM, the population balance is rejected. The auditor may: (1) Expand sample size, (2) Perform compensating substantive tests, (3) Require management to audit and adjust the book balance, or (4) Issue a qualified/adverse opinion.'
+            }
+        };
+
+        function showArchModal(key) {
+            const data = archData[key];
+            if (data) {
+                document.getElementById('arch-detail-title').innerText = data.title;
+                document.getElementById('arch-detail-body').innerText = data.body;
+            }
+        }
+
+        // ================= TAB 3: 14-STEP WORKFLOW NAVIGATOR =================
+        const workflowSteps = [
+            { step: 1, phase: 'Phase I: Plan the Sample', title: 'State the objectives of the audit test', desc: 'Define what account balance assertion is being tested (e.g., verifying existence and valuation of Accounts Receivable).', wp: 'WP Ref: A-100. Objective: Confirm ending Accounts Receivable balance as of Dec 31.' },
+            { step: 2, phase: 'Phase I: Plan the Sample', title: 'Decide whether audit sampling applies', desc: 'Determine if audit sampling is appropriate or if 100% examination/analytical procedures are preferred.', wp: 'WP Ref: A-101. Decision: Audit sampling applied to 2,500 customer accounts exceeding $1,000.' },
+            { step: 3, phase: 'Phase I: Plan the Sample', title: 'Define misstatement conditions', desc: 'Establish clear criteria for what constitutes an audit misstatement (e.g., price variance, unrecorded credit memo).', wp: 'WP Ref: A-102. Misstatement: Any monetary difference between client ledger and audited balance.' },
+            { step: 4, phase: 'Phase I: Plan the Sample', title: 'Define the population', desc: 'Ensure the sampling frame is complete, accurate, and matches the general ledger control account.', wp: 'WP Ref: A-103. Population: 2,500 accounts totaling $1,200,000 verified to GL Account #1100.' },
+            { step: 5, phase: 'Phase I: Plan the Sample', title: 'Define the sampling unit', desc: 'Specify whether the sampling unit is a physical item (customer account) or an individual monetary dollar (MUS).', wp: 'WP Ref: A-104. Sampling Unit: Individual dollar unit for MUS sampling methodology.' },
+            { step: 6, phase: 'Phase I: Plan the Sample', title: 'Specify tolerable misstatement (TM)', desc: 'Allocate performance materiality to the specific balance under audit.', wp: 'WP Ref: A-105. TM set at $50,000 based on overall planning materiality of $100,000.' },
+            { step: 7, phase: 'Phase I: Plan the Sample', title: 'Specify acceptable risk of incorrect acceptance (ARIA)', desc: 'Determine allowable risk based on assessed IR, CR, and Substantive Analytical Procedures.', wp: 'WP Ref: A-106. ARIA set at 5% due to high assessed Control Risk and critical client rely level.' },
+            { step: 8, phase: 'Phase I: Plan the Sample', title: 'Estimate misstatements in the population', desc: 'Estimate expected misstatement based on prior year audit results or preliminary pilot samples.', wp: 'WP Ref: A-107. Estimated misstatement: $5,000 based on prior year audit adjustments.' },
+            { step: 9, phase: 'Phase I: Plan the Sample', title: 'Determine initial sample size', desc: 'Calculate sample size using MUS tables or statistical difference formulas.', wp: 'WP Ref: A-108. Initial sample size computed as n = 100 items.' },
+            { step: 10, phase: 'Phase II: Select Sample & Perform Audit Procedures', title: 'Select the sample', desc: 'Execute systematic sample selection with a random start or random number table selection.', wp: 'WP Ref: B-101. Systematic selection with sampling interval SI = $12,000 and random start $4,321.' },
+            { step: 11, phase: 'Phase II: Select Sample & Perform Audit Procedures', title: 'Perform the audit procedures', desc: 'Send confirmation requests or examine subsequent cash receipts and shipping documentation.', wp: 'WP Ref: B-102. 100 customer confirmations mailed; alternative procedures applied to non-responses.' },
+            { step: 12, phase: 'Phase III: Evaluate Results', title: 'Generalize from the sample to the population', desc: 'Calculate point estimate and Upper Misstatement Bound (UMB) accounting for sampling risk.', wp: 'WP Ref: C-101. Basic Precision = $36,000; Total Projected Misstatement = $15,600; UMB = $55,800.' },
+            { step: 13, phase: 'Phase III: Evaluate Results', title: 'Analyze misstatements (Qualitative analysis)', desc: 'Evaluate the root cause of misstatements (e.g., breakdown in control vs. isolated clerical error).', wp: 'WP Ref: C-102. Qualitative review: 2 misstatements caused by pricing master file update delay.' },
+            { step: 14, phase: 'Phase III: Evaluate Results', title: 'Decide the acceptability of the population', desc: 'Compare UMB against TM. Take appropriate auditor action if UMB > TM.', wp: 'WP Ref: C-103. Final Conclusion: Balance rejected as UMB ($55,800) > TM ($50,000). Audit adjustment proposed.' }
+        ];
+
+        let currentStep = 1;
+
+        function selectStep(stepNum) {
+            currentStep = stepNum;
+            const item = workflowSteps.find(s => s.step === stepNum);
+            if (!item) return;
+
+            document.getElementById('step-badge').innerText = `Step ${item.step} of 14`;
+            document.getElementById('step-phase').innerText = item.phase;
+            document.getElementById('step-title').innerText = item.title;
+            document.getElementById('step-desc').innerText = item.desc;
+            document.getElementById('step-wp').innerText = item.wp;
+
+            // Highlight active button
+            document.querySelectorAll('.step-btn').forEach(btn => btn.classList.remove('bg-amber-100', 'border-charter-gold'));
+            const activeBtn = document.getElementById(`step-btn-${stepNum}`);
+            if (activeBtn) activeBtn.classList.add('bg-amber-100', 'border-charter-gold');
+        }
+
+        function nextStep() {
+            if (currentStep < 14) selectStep(currentStep + 1);
+        }
+
+        function prevStep() {
+            if (currentStep > 1) selectStep(currentStep - 1);
+        }
+
+        // ================= TAB 4: ARIA SIMULATOR =================
+        function initKaTeX() {
+            katex.render("ARIA = \\frac{AAR}{IR \\times CR \\times SAP}", document.getElementById('katex-formula'), {
+                throwOnError: false,
+                displayMode: true
+            });
+        }
+
+        function updateRiskSim() {
+            const aar = parseFloat(document.getElementById('sim-aar').value) / 100;
+            const ir = parseFloat(document.getElementById('sim-ir').value);
+            const cr = parseFloat(document.getElementById('sim-cr').value);
+            const sap = parseFloat(document.getElementById('sim-sap').value);
+            const tmRatio = parseFloat(document.getElementById('sim-tm-ratio').value);
+
+            document.getElementById('val-aar').innerText = (aar * 100).toFixed(0) + '%';
+            document.getElementById('val-tm-ratio').innerText = tmRatio.toFixed(1) + '%';
+
+            // Calculate ARIA
+            let aria = aar / (ir * cr * sap);
+            if (aria > 1.0) aria = 1.0; // Cap at 100%
+
+            document.getElementById('calc-aria').innerText = (aria * 100).toFixed(1) + '%';
+
+            // Calculate sample size scaling factor relative to baseline
+            // Sample size factor ~ Confidence factor / TM ratio
+            const confidenceFactor = Math.log(1 / (aria || 0.01)) + 1;
+            const sampleFactor = (confidenceFactor / (tmRatio / 5)).toFixed(2);
+            document.getElementById('calc-sample-factor').innerText = sampleFactor;
+
+            // Dynamics explanation update
+            const expEl = document.getElementById('aria-explanation');
+            if (aria < 0.10) {
+                expEl.innerHTML = `<strong>High Audit Assurance Required:</strong> Assessed risk factors are high, yielding a low allowable ARIA (<strong>${(aria*100).toFixed(1)}%</strong>). The auditor must select a <strong>significantly larger sample size</strong> to limit sampling risk.`;
+            } else if (aria < 0.30) {
+                expEl.innerHTML = `<strong>Moderate Audit Assurance:</strong> Controls and analytical procedures provide moderate reliance, yielding an ARIA of <strong>${(aria*100).toFixed(1)}%</strong>. Sample size is balanced.`;
+            } else {
+                expEl.innerHTML = `<strong>Low Audit Assurance Needed for Details:</strong> Strong internal controls and effective Substantive Analytical Procedures yield a high ARIA (<strong>${(aria*100).toFixed(1)}%</strong>). A <strong>smaller sample size</strong> is sufficient.`;
+            }
+        }
+
+        // ================= TAB 5: MUS CALCULATOR ENGINE =================
+        let musMisstatements = [];
+
+        function initMusDefaults() {
+            musMisstatements = [
+                { id: 1, recorded: 6000, audited: 4500 },
+                { id: 2, recorded: 1000, audited: 750 },
+                { id: 3, recorded: 15000, audited: 12000 } // Exceeds interval
+            ];
+            renderMusTable();
+            calculateMUS();
+        }
+
+        function resetMusDefaults() {
+            document.getElementById('mus-pop').value = 1200000;
+            document.getElementById('mus-tm').value = 50000;
+            document.getElementById('mus-aria').value = "5";
+            document.getElementById('mus-n').value = 100;
+            initMusDefaults();
+        }
+
+        function renderMusTable() {
+            const tbody = document.getElementById('mus-table-body');
+            tbody.innerHTML = '';
+
+            musMisstatements.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-amber-50/50';
+
+                const diff = item.recorded - item.audited;
+                const tainting = item.recorded > 0 ? (diff / item.recorded) : 0;
+
+                tr.innerHTML = `
+                    <td class="p-2 border border-slate-200">
+                        <input type="number" value="${item.recorded}" onchange="updateMusRow(${index}, 'recorded', this.value)" class="w-full text-xs p-1 border rounded font-mono">
+                    </td>
+                    <td class="p-2 border border-slate-200">
+                        <input type="number" value="${item.audited}" onchange="updateMusRow(${index}, 'audited', this.value)" class="w-full text-xs p-1 border rounded font-mono">
+                    </td>
+                    <td class="p-2 border border-slate-200 font-mono text-slate-800">$${diff.toLocaleString()}</td>
+                    <td class="p-2 border border-slate-200 font-mono text-slate-800">${(tainting * 100).toFixed(1)}%</td>
+                    <td class="p-2 border border-slate-200 font-mono text-charter-gold font-bold" id="mus-pm-row-${index}">$0</td>
+                    <td class="p-2 border border-slate-200 text-center">
+                        <button onclick="removeMusRow(${index})" class="text-red-600 hover:text-red-800 text-xs font-bold px-2 py-1">Delete</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function addMusRow() {
+            musMisstatements.push({ id: Date.now(), recorded: 2000, audited: 1500 });
+            renderMusTable();
+            calculateMUS();
+        }
+
+        function removeMusRow(index) {
+            musMisstatements.splice(index, 1);
+            renderMusTable();
+            calculateMUS();
+        }
+
+        function updateMusRow(index, field, val) {
+            musMisstatements[index][field] = parseFloat(val) || 0;
+            renderMusTable();
+            calculateMUS();
+        }
+
+        function calculateMUS() {
+            const pop = parseFloat(document.getElementById('mus-pop').value) || 0;
+            const tm = parseFloat(document.getElementById('mus-tm').value) || 0;
+            const ariaVal = document.getElementById('mus-aria').value;
+            const n = parseFloat(document.getElementById('mus-n').value) || 1;
+
+            // Confidence factor based on ARIA (Table 17-4 standard values for 0 misstatements)
+            let confidenceFactor = 3.00; // 5% ARIA default
+            if (ariaVal === "10") confidenceFactor = 2.31;
+            if (ariaVal === "15") confidenceFactor = 1.90;
+
+            const samplingInterval = pop / n;
+            const basicPrecision = samplingInterval * confidenceFactor;
+
+            document.getElementById('mus-si-val').innerText = `$${Math.round(samplingInterval).toLocaleString()}`;
+            document.getElementById('mus-bp-val').innerText = `$${Math.round(basicPrecision).toLocaleString()}`;
+
+            // Incremental change factors for incremental allowance (Table 17-5)
+            // Incremental factors for 5% ARIA: 1st misstatement = 1.58 - 1 = 0.58; 2nd = 1.44 - 1 = 0.44; 3rd = 1.37 - 1 = 0.37
+            const incrementalFactors = [0.58, 0.44, 0.37, 0.30];
+
+            // Compute projected misstatement & tainting for each item
+            let totalProjectedMisstatement = 0;
+            let taintings = [];
+
+            musMisstatements.forEach((item, index) => {
+                const diff = item.recorded - item.audited;
+                let pm = 0;
+
+                if (item.recorded >= samplingInterval) {
+                    // Larger than interval: projected misstatement = actual monetary misstatement
+                    pm = diff;
+                } else {
+                    const tainting = diff / item.recorded;
+                    pm = tainting * samplingInterval;
+                    taintings.push(tainting);
+                }
+
+                totalProjectedMisstatement += pm;
+                const pmEl = document.getElementById(`mus-pm-row-${index}`);
+                if (pmEl) pmEl.innerText = `$${Math.round(pm).toLocaleString()}`;
+            });
+
+            // Sort taintings descending to calculate incremental allowance
+            taintings.sort((a, b) => b - a);
+
+            let incrementalAllowance = 0;
+            taintings.forEach((taint, i) => {
+                const factor = incrementalFactors[i] || 0.25;
+                incrementalAllowance += taint * samplingInterval * factor;
+            });
+
+            const upperMisstatementBound = basicPrecision + totalProjectedMisstatement + incrementalAllowance;
+
+            // Update DOM Summary
+            document.getElementById('mus-pm-val').innerText = `$${Math.round(totalProjectedMisstatement).toLocaleString()}`;
+            document.getElementById('summary-bp').innerText = `$${Math.round(basicPrecision).toLocaleString()}`;
+            document.getElementById('summary-pm').innerText = `$${Math.round(totalProjectedMisstatement).toLocaleString()}`;
+            document.getElementById('summary-inc').innerText = `$${Math.round(incrementalAllowance).toLocaleString()}`;
+            document.getElementById('summary-umb').innerText = `$${Math.round(upperMisstatementBound).toLocaleString()}`;
+
+            // Update Visual Gauge & Decision Banner
+            const gaugeBar = document.getElementById('gauge-bar');
+            const statusText = document.getElementById('gauge-status-text');
+            const tmValEl = document.getElementById('gauge-tm-val');
+            const banner = document.getElementById('mus-decision-banner');
+
+            tmValEl.innerText = `$${tm.toLocaleString()}`;
+            const pct = Math.min(150, (upperMisstatementBound / (tm || 1)) * 100);
+            gaugeBar.style.width = `${pct}%`;
+
+            if (upperMisstatementBound <= tm) {
+                gaugeBar.className = "h-full bg-emerald-600 transition-all duration-500";
+                statusText.innerText = "ACCEPTED (UMB <= TM)";
+                statusText.className = "text-emerald-700 font-bold uppercase";
+
+                banner.className = "p-3 rounded border border-emerald-300 bg-emerald-50 text-emerald-900 text-xs font-medium leading-relaxed";
+                banner.innerHTML = `<strong>Audit Decision: ACCEPT BALANCE.</strong> The Upper Misstatement Bound ($${Math.round(upperMisstatementBound).toLocaleString()}) is less than or equal to Tolerable Misstatement ($${tm.toLocaleString()}). There is reasonable assurance that the account is not materially misstated at the chosen ARIA level.`;
+            } else {
+                gaugeBar.className = "h-full bg-red-600 transition-all duration-500";
+                statusText.innerText = "REJECTED (UMB > TM)";
+                statusText.className = "text-red-700 font-bold uppercase";
+
+                banner.className = "p-3 rounded border border-red-300 bg-red-50 text-red-900 text-xs font-medium leading-relaxed";
+                banner.innerHTML = `<strong>Audit Decision: REJECT BALANCE (UMB > TM).</strong> The Upper Misstatement Bound ($${Math.round(upperMisstatementBound).toLocaleString()}) exceeds Tolerable Misstatement ($${tm.toLocaleString()}).<br><br>
+                <strong>Required Auditor Actions (Arens Ch. 17):</strong>
+                <ol class="list-disc ml-4 mt-1 space-y-0.5">
+                    <li>Request management to perform detailed examination of the population and adjust book value.</li>
+                    <li>Expand testing in specific sub-strata or increase overall sample size.</li>
+                    <li>Perform alternative substantive tests.</li>
+                    <li>Issue a modified/qualified audit opinion if client refuses adjustment.</li>
+                </ol>`;
+            }
+        }
+
+        // ================= TAB 6: VARIABLES SAMPLING (HART LUMBER CASE) =================
+        function calculateHartLumber() {
+            const N = parseFloat(document.getElementById('hart-N').value) || 0;
+            const pv = parseFloat(document.getElementById('hart-pv').value) || 0;
+            const n = parseFloat(document.getElementById('hart-n').value) || 1;
+            const sampleDiff = parseFloat(document.getElementById('hart-sample-diff').value) || 0;
+            const sd = parseFloat(document.getElementById('hart-sd').value) || 0;
+            const tm = parseFloat(document.getElementById('hart-tm').value) || 0;
+
+            // Average difference per sample item
+            const dBar = sampleDiff / n;
+            document.getElementById('hart-d-bar').innerText = `$${dBar.toFixed(2)}`;
+
+            // Total projected misstatement (Point Estimate)
+            const pointEst = N * dBar;
+            document.getElementById('hart-point-est').innerText = `$${Math.round(pointEst).toLocaleString()}`;
+
+            // Standard Error of Mean Difference
+            // Z for 95% two-sided confidence = 1.96
+            const Z = 1.96;
+            const se = (sd / Math.sqrt(n)) * Math.sqrt((N - n) / N); // Including finite population correction
+            const precision = Z * N * se;
+
+            document.getElementById('hart-precision').innerText = `± $${Math.round(precision).toLocaleString()}`;
+
+            const lowerBound = pointEst - precision;
+            const upperBound = pointEst + precision;
+
+            document.getElementById('hart-ci-bounds').innerText = `$${Math.round(lowerBound).toLocaleString()} to $${Math.round(upperBound).toLocaleString()}`;
+
+            // Action Card Logic
+            const actionCard = document.getElementById('hart-action-card');
+            const actionText = document.getElementById('hart-action-text');
+
+            if (Math.abs(upperBound) <= tm && Math.abs(lowerBound) <= tm) {
+                actionCard.className = "p-4 bg-emerald-50 rounded-lg border border-emerald-200 text-xs leading-relaxed space-y-2";
+                actionText.innerHTML = `<span class="text-emerald-900 font-bold">Conclusion: Accept Accounts Receivable Balance.</span> The computed confidence interval for total misstatement ($${Math.round(lowerBound).toLocaleString()} to $${Math.round(upperBound).toLocaleString()}) falls entirely within Tolerable Misstatement (±$${tm.toLocaleString()}).`;
+            } else {
+                actionCard.className = "p-4 bg-amber-50 rounded-lg border border-amber-200 text-xs leading-relaxed space-y-2";
+                actionText.innerHTML = `<span class="text-amber-900 font-bold">Conclusion: Reject Account Balance without Adjustment.</span> The point estimate is $${Math.round(pointEst).toLocaleString()} and the upper confidence bound exceeds Tolerable Misstatement ($${tm.toLocaleString()}). The auditor should request client adjustment of $${Math.round(pointEst).toLocaleString()} or increase sample size.`;
+            }
+        }
+    </script>
+</body>
+</html>

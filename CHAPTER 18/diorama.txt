@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Diorama 3D Kampus STIE PELITA NUSANTARA</title>
+  <!-- Library Three.js & OrbitControls -->
+  <script src="[suspicious link removed]"></script>
+  <script src="[suspicious link removed]"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    body {
+      overflow: hidden;
+      background-color: #eef2f5;
+      color: #333;
+    }
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+    /* Panel Kontrol & Informasi Overlay */
+    #ui-container {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      z-index: 10;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+      max-width: 320px;
+    }
+    h1 {
+      font-size: 1.2rem;
+      color: #1e3a8a;
+      margin-bottom: 4px;
+      font-weight: 700;
+    }
+    h2 {
+      font-size: 0.85rem;
+      color: #64748b;
+      margin-bottom: 16px;
+      font-weight: 500;
+    }
+    .zone-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .btn {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s ease;
+    }
+    .btn:hover {
+      background: #2563eb;
+      color: white;
+      border-color: #2563eb;
+      transform: translateY(-1px);
+    }
+    #info-card {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      z-index: 10;
+      background: rgba(15, 23, 42, 0.9);
+      color: white;
+      padding: 16px 20px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+    }
+  </style>
+</head>
+<body>
+
+  <div id="ui-container">
+    <h1>STIE PELITA NUSANTARA</h1>
+    <h2>Diorama Kampus Interaktif 3D</h2>
+    <div class="zone-buttons">
+      <button class="btn" onclick="focusZone(1)">🏛️ Zona 1: Gedung Utama & Rektorat</button>
+      <button class="btn" onclick="focusZone(2)">📚 Zona 2: Perpustakaan & Riset</button>
+      <button class="btn" onclick="focusZone(3)">☕ Zona 3: Kantin & Student Center</button>
+      <button class="btn" onclick="focusZone(4)">🌳 Zona 4: Taman & Plaza Mahasiswa</button>
+      <button class="btn" style="background:#e2e8f0;" onclick="resetCamera()">🔄 Tampilan Keseluruhan</button>
+    </div>
+  </div>
+
+  <div id="info-card">
+    💡 <b>Navigasi:</b> Klik Kiri + Geser untuk memutar | Klik Kanan untuk merubah posisi | Scroll untuk Zoom
+  </div>
+
+  <div id="canvas-container"></div>
+
+  <script>
+    // --- 1. SETTING SCENE, CAMERA, RENDERER ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xdce7f0);
+
+    // Isometrik Orthographic Camera
+    const aspect = window.innerWidth / window.innerHeight;
+    const d = 22;
+    const camera = new THREE.OrthographicCamera(-d * aspect, d * aspect, d, -d, 1, 1000);
+    camera.position.set(30, 30, 30);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    // OrbitControls
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.maxPolarAngle = Math.PI / 2.1;
+
+    // --- 2. PENCAHAYAAN (LIGHTING) ---
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfffaed, 0.8);
+    dirLight.position.set(40, 60, 20);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.left = -30;
+    dirLight.shadow.camera.right = -30;
+    dirLight.shadow.camera.top = 30;
+    dirLight.shadow.camera.bottom = -30;
+    scene.add(dirLight);
+
+    // --- 3. DIORAMA BASE (FLOATING ISLAND) ---
+    const islandGroup = new THREE.Group();
+    scene.add(islandGroup);
+
+    // Base Tanah & Rumput
+    const baseGeo = new THREE.BoxGeometry(32, 2, 32);
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.8 });
+    const base = new THREE.Mesh(baseGeo, baseMat);
+    base.position.y = -1;
+    base.receiveShadow = true;
+    islandGroup.add(base);
+
+    // Lapisan Bawah Tanah (Sisi Diorama)
+    const subGeo = new THREE.BoxGeometry(32, 4, 32);
+    const subMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+    const subTerrain = new THREE.Mesh(subGeo, subMat);
+    subTerrain.position.y = -4;
+    islandGroup.add(subTerrain);
+
+    // Jalan Setapak Paving
+    const pathGeo = new THREE.BoxGeometry(28, 0.05, 4);
+    const pathMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1 });
+    const path = new THREE.Mesh(pathGeo, pathMat);
+    path.position.set(0, 0.03, 0);
+    path.receiveShadow = true;
+    islandGroup.add(path);
+
+    // --- 4. PEMBUATAN ELEMEN KAMPUS (ZONA 1 - 4) ---
+    
+    // ZONA 1: Gedung Rektorat & Akademik Utama
+    const z1Group = new THREE.Group();
+    z1Group.position.set(-8, 0, -8);
+    
+    const bldg1Mat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.3 });
+    const bldg1 = new THREE.Mesh(new THREE.BoxGeometry(10, 8, 8), bldg1Mat);
+    bldg1.position.y = 4;
+    bldg1.castShadow = true;
+    bldg1.receiveShadow = true;
+    z1Group.add(bldg1);
+
+    // Papan Nama Kampus "STIE PELITA NUSANTARA"
+    const signMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b });
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(6, 1.2, 0.4), signMat);
+    sign.position.set(0, 7, 4.2);
+    z1Group.add(sign);
+
+    islandGroup.add(z1Group);
+
+    // ZONA 2: Perpustakaan & Riset
+    const z2Group = new THREE.Group();
+    z2Group.position.set(8, 0, -8);
+
+    const bldg2Mat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 });
+    const bldg2 = new THREE.Mesh(new THREE.BoxGeometry(8, 6, 9), bldg2Mat);
+    bldg2.position.y = 3;
+    bldg2.castShadow = true;
+    bldg2.receiveShadow = true;
+    z2Group.add(bldg2);
+
+    islandGroup.add(z2Group);
+
+    // ZONA 3: Kantin & Student Center
+    const z3Group = new THREE.Group();
+    z3Group.position.set(-8, 0, 8);
+
+    const bldg3Mat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.5 });
+    const bldg3 = new THREE.Mesh(new THREE.BoxGeometry(9, 4, 7), bldg3Mat);
+    bldg3.position.y = 2;
+    bldg3.castShadow = true;
+    bldg3.receiveShadow = true;
+    z3Group.add(bldg3);
+
+    islandGroup.add(z3Group);
+
+    // ZONA 4: Taman Interaktif & Gazebo Mahasiswa
+    const z4Group = new THREE.Group();
+    z4Group.position.set(8, 0, 8);
+
+    const gazeboMat = new THREE.MeshStandardMaterial({ color: 0xb45309 });
+    const gazebo = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 0.4, 8), gazeboMat);
+    gazebo.position.y = 0.2;
+    gazebo.receiveShadow = true;
+    z4Group.add(gazebo);
+
+    islandGroup.add(z4Group);
+
+    // --- 5. AKTIVITAS MAHASISWA & POHON ---
+    const studentGroup = new THREE.Group();
+    const colors = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0x8b5cf6];
+
+    // Karakter Mahasiswa Sederhana (Low-Poly Figure)
+    function createStudent(x, z, color) {
+      const figure = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: color });
+      const headMat = new THREE.MeshStandardMaterial({ color: 0xfde047 });
+
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.2, 8), bodyMat);
+      body.position.y = 0.6;
+      body.castShadow = true;
+      figure.add(body);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 8), headMat);
+      head.position.y = 1.4;
+      head.castShadow = true;
+      figure.add(head);
+
+      figure.position.set(x, 0, z);
+      return figure;
+    }
+
+    // Menyebar 15 Karakter Mahasiswa Beraktivitas
+    const studentPositions = [
+      [-5, -3], [-3, -4], [4, -3], [5, -4], [-4, 5], 
+      [-6, 4], [6, 6], [7, 5], [0, 1], [-1, -1],
+      [2, 0], [0, 8], [-10, 0], [10, -1], [3, -10]
+    ];
+
+    studentPositions.forEach((pos, idx) => {
+      const student = createStudent(pos[0], pos[1], colors[idx % colors.length]);
+      studentGroup.add(student);
+    });
+
+    islandGroup.add(studentGroup);
+
+    // --- 6. ANIMASI & RENDER LOOP ---
+    function animate() {
+      requestAnimationFrame(animate);
+
+      // Rotasi halus mahasiwa / objek lingkungan
+      studentGroup.children.forEach((s, i) => {
+        s.position.y = Math.sin(Date.now() * 0.003 + i) * 0.05;
+      });
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // --- 7. KONTROL KAMERA KUSTOM ---
+    function focusZone(zoneNumber) {
+      const targets = {
+        1: { pos: [-8, 12, -2], look: [-8, 2, -8] },
+        2: { pos: [8, 12, -2], look: [8, 2, -8] },
+        3: { pos: [-8, 10, 14], look: [-8, 2, 8] },
+        4: { pos: [8, 10, 14], look: [8, 1, 8] }
+      };
+
+      const t = targets[zoneNumber];
+      if (t) {
+        controls.target.set(...t.look);
+        camera.position.set(...t.pos);
+      }
+    }
+
+    function resetCamera() {
+      controls.target.set(0, 0, 0);
+      camera.position.set(30, 30, 30);
+    }
+
+    // Fit Window Resize
+    window.addEventListener('resize', () => {
+      const aspect = window.innerWidth / window.innerHeight;
+      camera.left = -d * aspect;
+      camera.right = d * aspect;
+      camera.top = d;
+      camera.bottom = -d;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>

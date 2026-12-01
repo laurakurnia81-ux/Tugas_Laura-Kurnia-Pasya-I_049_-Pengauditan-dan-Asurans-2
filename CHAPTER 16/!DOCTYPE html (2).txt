@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Anatomi Audit CH14 — PT Nusantara Distribusi Utama</title>
+  <style>
+    :root {
+      --bg-dark: #0d1117;
+      --panel-bg: #161b22;
+      --panel-border: #30363d;
+      --text-main: #c9d1d9;
+      --text-muted: #8b949e;
+      --accent-cyan: #58a6ff;
+      --accent-emerald: #3fb950;
+      --accent-rose: #f85149;
+      --accent-amber: #d29922;
+      --font-mono: 'Courier New', Courier, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 20px;
+      line-height: 1.5;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 15px;
+      border-bottom: 1px solid var(--panel-border);
+      margin-bottom: 20px;
+    }
+
+    .header h1 {
+      font-size: 1.4rem;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge-live {
+      background: rgba(63, 185, 80, 0.2);
+      color: var(--accent-emerald);
+      border: 1px solid var(--accent-emerald);
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+    }
+
+    /* Grid Layout */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+
+    .card-title {
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      margin-bottom: 15px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Stat Cards Row */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    .stat-box {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 15px;
+    }
+
+    .stat-label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; }
+    .stat-value { font-size: 1.2rem; font-weight: bold; margin-top: 5px; font-family: var(--font-mono); }
+    .stat-sub { font-size: 0.7rem; color: var(--text-muted); margin-top: 4px; }
+
+    /* Interactive Isometric Visualizer */
+    .viewport {
+      position: relative;
+      background: #090d13;
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      height: 280px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .chamber-nav {
+      display: flex;
+      gap: 8px;
+      margin-top: 15px;
+    }
+
+    .btn-chamber {
+      flex: 1;
+      background: #21262d;
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      padding: 10px 5px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+
+    .btn-chamber:hover { border-color: var(--accent-cyan); }
+    .btn-chamber.active {
+      background: rgba(88, 166, 255, 0.15);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+      font-weight: bold;
+    }
+
+    /* Detail Panel */
+    .detail-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed var(--panel-border); font-size: 0.85rem; }
+    .detail-row:last-child { border-bottom: none; }
+    .detail-key { color: var(--text-muted); }
+    .detail-val { font-family: var(--font-mono); font-weight: 600; }
+
+    /* Table Styles */
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-top: 10px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--panel-border); }
+    th { color: var(--text-muted); font-weight: 600; background: #0d1117; }
+    td.mono { font-family: var(--font-mono); }
+
+    .tag {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      font-family: var(--font-mono);
+    }
+    .tag-danger { background: rgba(248, 81, 73, 0.2); color: var(--accent-rose); border: 1px solid var(--accent-rose); }
+    .tag-warning { background: rgba(210, 153, 34, 0.2); color: var(--accent-amber); border: 1px solid var(--accent-amber); }
+    .tag-success { background: rgba(63, 185, 80, 0.2); color: var(--accent-emerald); border: 1px solid var(--accent-emerald); }
+
+    .meter-container {
+      background: #0d1117;
+      height: 12px;
+      border-radius: 6px;
+      overflow: hidden;
+      margin-top: 8px;
+      border: 1px solid var(--panel-border);
+    }
+    .meter-bar { height: 100%; width: 100%; background: var(--accent-rose); }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <h1>
+      <span>🔍 Dashboard Anatomi Audit CH14</span>
+      <span class="badge-live">LIVE TELEMETRY</span>
+    </h1>
+    <div style="font-size: 0.85rem; color: var(--text-muted);">
+      Klien: <strong>PT Nusantara Distribusi Utama</strong> | Periode: <strong>31 Desember 2023</strong>
+    </div>
+  </div>
+
+  <!-- Stat Cards -->
+  <div class="stats-row">
+    <div class="stat-box">
+      <div class="stat-label">Planning Materiality (PM)</div>
+      <div class="stat-value" style="color: var(--accent-cyan);">Rp1.850.000.000</div>
+      <div class="stat-sub">1% dari Penjualan Kotor (Rp185M)</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Tolerable Error (TE)</div>
+      <div class="stat-value" style="color: var(--accent-amber);">Rp925.000.000</div>
+      <div class="stat-sub">50% dari Planning Materiality</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Total Salah Saji Kotor</div>
+      <div class="stat-value" style="color: var(--accent-rose);">Rp2.360.000.000</div>
+      <div class="stat-sub">⚠️ Melampaui Batas TE (AJE 1-4)</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Status Opini Audit (SA 705)</div>
+      <div class="stat-value" style="color: var(--accent-rose);">Qualified (WDP)</div>
+      <div class="stat-sub">Apabila AJE 1-4 Ditolak Klien</div>
+    </div>
+  </div>
+
+  <!-- Main Grid -->
+  <div class="dashboard-grid">
+    
+    <!-- Left Column: Visual Rig & Matriks AJE -->
+    <div>
+      <div class="card">
+        <div class="card-title">
+          <span>STASIUN PENGUJI TRANSAKSI (AUDIT TEST RIG)</span>
+          <span id="active-chamber-tag" class="tag tag-danger">CHAMBER 2: CUTOFF</span>
+        </div>
+
+        <!-- Isometric Canvas Representation -->
+        <div class="viewport">
+          <svg width="550" height="240" viewBox="0 0 550 240">
+            <!-- Ground Baseplate -->
+            <polygon points="80,150 275,50 470,150 275,230" fill="#161b22" stroke="#30363d" stroke-width="2"/>
+            <!-- Guide Rails -->
+            <line x1="140" y1="120" x2="410" y2="120" stroke="#58a6ff" stroke-width="2" stroke-dasharray="4"/>
+            <line x1="140" y1="160" x2="410" y2="160" stroke="#58a6ff" stroke-width="2" stroke-dasharray="4"/>
+
+            <!-- 5 Chambers -->
+            <g class="svg-ch" cursor="pointer" onclick="selectChamber(1)">
+              <polygon points="150,110 180,95 210,110 180,125" fill="#21262d" stroke="#58a6ff" stroke-width="2"/>
+              <text x="180" y="113" fill="#58a6ff" font-size="10" text-anchor="middle" font-family="monospace">CH1</text>
+            </g>
+            <g class="svg-ch" cursor="pointer" onclick="selectChamber(2)">
+              <polygon points="200,125 230,110 260,125 230,140" fill="#f85149" fill-opacity="0.4" stroke="#f85149" stroke-width="2"/>
+              <text x="230" y="128" fill="#f85149" font-size="10" text-anchor="middle" font-family="monospace">CH2</text>
+            </g>
+            <g class="svg-ch" cursor="pointer" onclick="selectChamber(3)">
+              <polygon points="250,140 280,125 310,140 280,155" fill="#f85149" fill-opacity="0.4" stroke="#f85149" stroke-width="2"/>
+              <text x="280" y="143" fill="#f85149" font-size="10" text-anchor="middle" font-family="monospace">CH3</text>
+            </g>
+            <g class="svg-ch" cursor="pointer" onclick="selectChamber(4)">
+              <polygon points="300,155 330,140 360,155 330,170" fill="#d29922" fill-opacity="0.4" stroke="#d29922" stroke-width="2"/>
+              <text x="330" y="158" fill="#d29922" font-size="10" text-anchor="middle" font-family="monospace">CH4</text>
+            </g>
+            <g class="svg-ch" cursor="pointer" onclick="selectChamber(5)">
+              <polygon points="350,170 380,155 410,170 380,185" fill="#f85149" fill-opacity="0.4" stroke="#f85149" stroke-width="2"/>
+              <text x="380" y="173" fill="#f85149" font-size="10" text-anchor="middle" font-family="monospace">CH5</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Buttons -->
+        <div class="chamber-nav">
+          <button class="btn-chamber" onclick="selectChamber(1)">Chamber 1<br><small>Credit Limit</small></button>
+          <button class="btn-chamber active" onclick="selectChamber(2)">Chamber 2<br><small>Cutoff Timing</small></button>
+          <button class="btn-chamber" onclick="selectChamber(3)">Chamber 3<br><small>Occurrence</small></button>
+          <button class="btn-chamber" onclick="selectChamber(4)">Chamber 4<br><small>Completeness</small></button>
+          <button class="btn-chamber" onclick="selectChamber(5)">Chamber 5<br><small>Cash/Lapping</small></button>
+        </div>
+      </div>
+
+      <!-- AJE Table Card -->
+      <div class="card">
+        <div class="card-title">MATRIKS USULAN JURNAL PENYESUAIAN AUDIT (AJE 1–4)</div>
+        <table>
+          <thead>
+            <tr>
+              <th>No. AJE</th>
+              <th>Deskripsi Akun & Keterangan Koreksi</th>
+              <th>Debet (Rp)</th>
+              <th>Kredit (Rp)</th>
+              <th>Ref KKP</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono">AJE 1</td>
+              <td>(D) Penjualan Kotor / (K) Piutang Usaha - PT Sarana Maju</td>
+              <td class="mono">1.250.000.000</td>
+              <td class="mono">1.250.000.000</td>
+              <td class="mono">C.102</td>
+            </tr>
+            <tr>
+              <td class="mono">AJE 2</td>
+              <td>(D) Penjualan Kotor / (K) Piutang Usaha - PT Mitra Buana</td>
+              <td class="mono">600.000.000</td>
+              <td class="mono">600.000.000</td>
+              <td class="mono">C.103</td>
+            </tr>
+            <tr>
+              <td class="mono">AJE 3</td>
+              <td>(D) Piutang Usaha / (K) Penjualan Kotor - Toko Sinar Mulia</td>
+              <td class="mono">210.000.000</td>
+              <td class="mono">210.000.000</td>
+              <td class="mono">C.104</td>
+            </tr>
+            <tr>
+              <td class="mono">AJE 4</td>
+              <td>(D) Piutang Usaha / (K) Cadangan Kerugian - CV Cipta Pratama</td>
+              <td class="mono">300.000.000</td>
+              <td class="mono">300.000.000</td>
+              <td class="mono">C.106</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Right Column: Inspector Panel -->
+    <div>
+      <div class="card">
+        <div class="card-title">INSPEKTOR TEMUAN ANOMALI AUDIT</div>
+        <div>
+          <div class="detail-row">
+            <span class="detail-key">Stasiun Pengujian:</span>
+            <span class="detail-val" id="det-station">Chamber 2 (Cutoff Timing)</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-key">No. Dokumen:</span>
+            <span class="detail-val" id="det-doc">INV-2023-1203</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-key">Nama Pelanggan:</span>
+            <span class="detail-val" id="det-customer">PT Sarana Maju</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-key">Nilai Transaksi:</span>
+            <span class="detail-val" id="det-amount" style="color: var(--accent-rose);">Rp1.250.000.000</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-key">Asersi Audit:</span>
+            <span class="detail-val" id="det-assertion">Timing / Sales Cutoff</span>
+          </div>
+          <div class="detail-row" style="flex-direction: column; gap: 5px; margin-top: 10px;">
+            <span class="detail-key">Deskripsi Evaluasi Audit:</span>
+            <div id="det-desc" style="font-size: 0.8rem; background: #0d1117; padding: 10px; border-radius: 4px; border: 1px solid var(--panel-border);">
+              Faktur dicatat tanggal 31/12/2023, namun barang baru dikirim dari gudang pada tanggal 03/01/2024 (SJ-2023-0902). Melanggar PSAK 72 Par. 31 mengenai pengalihan pengendalian barang. Wajib dibatalkan via AJE 1.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Materiality Gauge Card -->
+      <div class="card">
+        <div class="card-title">EVALUASI MATERIALITAS AKUMULASI SALAH SAJI</div>
+        <div style="font-size: 0.8rem; color: var(--text-muted);">
+          Total Salah Saji Kotor: <strong style="color: var(--accent-rose);">Rp2.360.000.000</strong>
+        </div>
+        <div class="meter-container">
+          <div class="meter-bar"></div>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-muted); margin-top: 5px;">
+          <span>0</span>
+          <span>Batas TE: Rp925M</span>
+          <span>> Rp2,0M</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- JavaScript Interaction -->
+  <script>
+    const chambersData = {
+      1: {
+        tag: "INFORMASI: OTORISASI KREDIT",
+        tagClass: "tag-warning",
+        station: "Credit Approval Gate",
+        doc: "INV-2023-1202",
+        customer: "CV Megah Sentosa",
+        amount: "Rp820.000.000",
+        assertion: "Accuracy / Credit Approval",
+        desc: "Transaksi diloloskan tanpa persetujuan Manajer Kredit. Walaupun barang dikirim dan valid, terdapat kelemahan otorisasi internal."
+      },
+      2: {
+        tag: "ANOMALI: CUTOFF ERROR",
+        tagClass: "tag-danger",
+        station: "Cutoff Timing Sensor",
+        doc: "INV-2023-1203",
+        customer: "PT Sarana Maju",
+        amount: "Rp1.250.000.000",
+        assertion: "Timing / Sales Cutoff",
+        desc: "Faktur dicatat 31/12/2023, tetapi Surat Jalan (SJ-2023-0902) baru terbit 03/01/2024. Wajib dibatalkan pengakuannya via AJE 1."
+      },
+      3: {
+        tag: "ANOMALI: SHAM SALES",
+        tagClass: "tag-danger",
+        station: "Occurrence 3-Way Matcher",
+        doc: "INV-2023-1204",
+        customer: "PT Mitra Buana",
+        amount: "Rp600.000.000",
+        assertion: "Occurrence (Keterjadian)",
+        desc: "Pengakuan penjualan fiktif akhir tahun tanpa adanya Surat Jalan maupun pengiriman barang dari gudang. Wajib dibatalkan via AJE 2."
+      },
+      4: {
+        tag: "ANOMALI: UNBILLED SHIPMENT",
+        tagClass: "tag-warning",
+        station: "Completeness Detector Comb",
+        doc: "SJ-2023-0890",
+        customer: "Toko Sinar Mulia",
+        amount: "Rp210.000.000",
+        assertion: "Completeness (Kelengkapan)",
+        desc: "Pengiriman barang tanggal 22/12/2023 belum diterbitkan faktur hingga penutupan buku. Wajib diakui via AJE 3."
+      },
+      5: {
+        tag: "ANOMALI: LAPPING & WRITE-OFF",
+        tagClass: "tag-danger",
+        station: "Cash Remittance Tumbler",
+        doc: "JV-2023-0088 / CR-0512",
+        customer: "CV Cipta Pratama / PT Cahaya Terang",
+        amount: "Rp300.000.000 / Rp180.000.000",
+        assertion: "Occurrence & Authorization",
+        desc: "Penghapusan piutang tanpa otorisasi Direksi (AJE 4) serta indikasi lapping penundaan setoran kas pelunasan piutang."
+      }
+    };
+
+    function selectChamber(num) {
+      document.querySelectorAll('.btn-chamber').forEach((btn, idx) => {
+        btn.classList.toggle('active', idx === (num - 1));
+      });
+
+      const data = chambersData[num];
+      document.getElementById('active-chamber-tag').textContent = data.tag;
+      document.getElementById('active-chamber-tag').className = `tag ${data.tagClass}`;
+      document.getElementById('det-station').textContent = data.station;
+      document.getElementById('det-doc').textContent = data.doc;
+      document.getElementById('det-customer').textContent = data.customer;
+      document.getElementById('det-amount').textContent = data.amount;
+      document.getElementById('det-assertion').textContent = data.assertion;
+      document.getElementById('det-desc').textContent = data.desc;
+    }
+  </script>
+</body>
+</html>
